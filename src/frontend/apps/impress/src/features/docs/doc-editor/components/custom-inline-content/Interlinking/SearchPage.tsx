@@ -3,35 +3,28 @@ import {
   StyleSchema,
 } from '@blocknote/core';
 import { useBlockNoteEditor } from '@blocknote/react';
+import { useTreeContext } from '@gouvfr-lasuite/ui-kit';
 import type { KeyboardEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { css } from 'styled-components';
 
-import {
-  Box,
-  Card,
-  Icon,
-  QuickSearch,
-  QuickSearchGroup,
-  QuickSearchItemContent,
-  Text,
-} from '@/components';
+import { Box, Card, QuickSearch, QuickSearchGroup, Text } from '@/components';
 import { useCunninghamTheme } from '@/cunningham';
 import {
   DocsBlockSchema,
   DocsInlineContentSchema,
   DocsStyleSchema,
 } from '@/docs/doc-editor';
-import FoundPageIcon from '@/docs/doc-editor/assets/doc-found.svg';
 import AddPageIcon from '@/docs/doc-editor/assets/doc-plus.svg';
 import {
-  getEmojiAndTitle,
+  Doc,
   useCreateChildDocTree,
   useDocStore,
   useTrans,
 } from '@/docs/doc-management';
-import { DocSearchSubPageContent, DocSearchTarget } from '@/docs/doc-search';
+import { DocSearchTarget } from '@/docs/doc-search';
+import { DocSearchContent } from '@/docs/doc-search/components/DocSearchContent';
 import { useResponsiveStore } from '@/stores';
 
 const inputStyle = css`
@@ -87,7 +80,7 @@ export const SearchPage = ({
   const { isDesktop } = useResponsiveStore();
   const { untitledDocument } = useTrans();
   const isEditable = editor.isEditable;
-
+  const treeContext = useTreeContext<Doc>();
   /**
    * createReactInlineContentSpec add automatically the focus after
    * the inline content, so we need to set the focus on the input
@@ -226,14 +219,15 @@ export const SearchPage = ({
             `}
             $margin={{ top: '0.5rem' }}
           >
-            <DocSearchSubPageContent
+            <DocSearchContent
+              groupName={t('Select a document')}
               search={search}
-              filters={{ target: DocSearchTarget.CURRENT }}
+              target={DocSearchTarget.CURRENT}
+              parentPath={treeContext?.root?.path}
               onSelect={(doc) => {
                 if (!isEditable) {
                   return;
                 }
-
                 updateInlineContent({
                   type: 'interlinkingSearchInline',
                   props: {
@@ -255,52 +249,6 @@ export const SearchPage = ({
                 ]);
 
                 editor.focus();
-              }}
-              renderElement={(doc) => {
-                const { emoji, titleWithoutEmoji } = getEmojiAndTitle(
-                  doc.title || untitledDocument,
-                );
-
-                return (
-                  <QuickSearchItemContent
-                    left={
-                      <Box
-                        $direction="row"
-                        $gap="0.2rem"
-                        $align="center"
-                        $padding={{ vertical: '0.5rem', horizontal: '0.2rem' }}
-                        $width="100%"
-                      >
-                        <Box
-                          $css={css`
-                            width: 24px;
-                            flex-shrink: 0;
-                          `}
-                        >
-                          {emoji ? (
-                            <Text $size="18px">{emoji}</Text>
-                          ) : (
-                            <FoundPageIcon
-                              width="100%"
-                              style={{ maxHeight: '24px' }}
-                            />
-                          )}
-                        </Box>
-
-                        <Text
-                          $size="sm"
-                          $color="var(--c--globals--colors--gray-1000)"
-                          spellCheck="false"
-                        >
-                          {titleWithoutEmoji}
-                        </Text>
-                      </Box>
-                    }
-                    right={
-                      <Icon iconName="keyboard_return" spellCheck="false" />
-                    }
-                  />
-                );
               }}
             />
             <QuickSearchGroup

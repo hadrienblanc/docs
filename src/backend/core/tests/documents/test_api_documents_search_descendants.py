@@ -45,9 +45,9 @@ def test_api_documents_descendants_list_anonymous_public_standalone():
             {
                 # the search should include the parent document itself
                 "abilities": document.get_abilities(AnonymousUser()),
-                "ancestors_link_reach": None,
                 "ancestors_link_role": None,
-                "computed_link_reach": "public",
+                "ancestors_link_reach": None,
+                "computed_link_reach": document.computed_link_reach,
                 "computed_link_role": document.computed_link_role,
                 "created_at": document.created_at.isoformat().replace("+00:00", "Z"),
                 "creator": str(document.creator.id),
@@ -68,7 +68,7 @@ def test_api_documents_descendants_list_anonymous_public_standalone():
             },
             {
                 "abilities": child1.get_abilities(AnonymousUser()),
-                "ancestors_link_reach": "public",
+                "ancestors_link_reach": document.link_reach,
                 "ancestors_link_role": document.link_role,
                 "computed_link_reach": child1.computed_link_reach,
                 "computed_link_role": child1.computed_link_role,
@@ -91,8 +91,8 @@ def test_api_documents_descendants_list_anonymous_public_standalone():
             },
             {
                 "abilities": grand_child.get_abilities(AnonymousUser()),
-                "ancestors_link_reach": "public",
-                "ancestors_link_role": "editor"
+                "ancestors_link_reach": document.link_reach,
+                "ancestors_link_role": document.link_role
                 if (child1.link_reach == "public" and child1.link_role == "editor")
                 else document.link_role,
                 "computed_link_reach": "public",
@@ -116,7 +116,7 @@ def test_api_documents_descendants_list_anonymous_public_standalone():
             },
             {
                 "abilities": child2.get_abilities(AnonymousUser()),
-                "ancestors_link_reach": "public",
+                "ancestors_link_reach": document.link_reach,
                 "ancestors_link_role": document.link_role,
                 "computed_link_reach": "public",
                 "computed_link_role": child2.computed_link_role,

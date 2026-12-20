@@ -3454,11 +3454,22 @@ class CommentViewSetMixin:
 
     _document = None
 
+    def get_document_queryset(self):
+        """
+        Return the document queryset annotated with what computing the abilities
+        of the request user reads (their roles and their link trace): loaded this
+        way, the document is not queried again for the abilities of each thread
+        and each comment.
+        """
+        user = self.request.user
+        queryset = models.Document.objects.annotate_user_roles(user)
+        return queryset.annotate_user_has_link_trace(user)
+
     def get_document_or_404(self):
         """Get the document related to the viewset or raise a 404 error."""
         if self._document is None:
             try:
-                self._document = models.Document.objects.get(
+                self._document = self.get_document_queryset().get(
                     pk=self.kwargs["resource_id"],
                 )
             except models.Document.DoesNotExist as e:
@@ -3480,9 +3491,7 @@ class ThreadViewSet(
     permission_classes = [permissions.CommentPermission]
     pagination_class = None
     serializer_class = serializers.ThreadSerializer
-    queryset = models.Thread.objects.select_related(
-        "creator", "document"
-    ).prefetch_related(
+    queryset = models.Thread.objects.select_related("creator").prefetch_related(
         db.Prefetch(
             "comments",
             queryset=models.Comment.objects.select_related("user").prefetch_related(
@@ -3491,6 +3500,16 @@ class ThreadViewSet(
         ),
     )
     resource_field_name = "document"
+
+    def get_queryset(self):
+        """Override to load the document with what computing the abilities needs."""
+        return (
+            super()
+            .get_queryset()
+            .prefetch_related(
+                db.Prefetch("document", queryset=self.get_document_queryset()),
+            )
+        )
 
     def perform_create(self, serializer):
         """Create the first comment of the thread."""
@@ -3546,19 +3565,26 @@ class CommentViewSet(
     pagination_class = Pagination
     serializer_class = serializers.CommentSerializer
     queryset = (
-        models.Comment.objects.select_related("user")
+        models.Comment.objects.select_related("user", "thread")
         .prefetch_related("reactions__users")
         .all()
     )
 
     def get_queryset(self):
-        """Override to filter on related resource."""
+        """
+        Override to filter on related resource and to load the document with what
+        computing the abilities needs.
+        """
         return (
             super()
             .get_queryset()
             .filter(
                 thread=self.kwargs["thread_id"],
                 thread__document=self.kwargs["resource_id"],
+            )
+            .prefetch_related(
+                # The thread is select_related: only its document is queried, once
+                db.Prefetch("thread__document", queryset=self.get_document_queryset()),
             )
         )
 

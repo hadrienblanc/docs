@@ -179,6 +179,57 @@ def test_list_comments_authenticated_user_not_enough_access():
     assert response.status_code == 403
 
 
+@pytest.mark.parametrize("nb_comments", [1, 3])
+@pytest.mark.parametrize(
+    "access,nb_queries",
+    [("anonymous", 6), ("authenticated", 7), ("editor", 7)],
+)
+def test_list_comments_number_of_queries(
+    nb_comments, access, nb_queries, django_assert_num_queries
+):
+    """
+    Listing comments should run a constant number of queries whatever the number
+    of comments, reactions and reaction users, and whatever the access of the
+    user: their roles and link trace are loaded with the document instead of
+    being queried for the abilities of each comment.
+    """
+    client = APIClient()
+    if access == "editor":
+        user = factories.UserFactory()
+        document = factories.DocumentFactory(
+            link_reach="restricted", users=[(user, models.RoleChoices.EDITOR)]
+        )
+        client.force_login(user)
+    else:
+        document = factories.DocumentFactory(
+            link_reach="public", link_role=models.LinkRoleChoices.COMMENTER
+        )
+        if access == "authenticated":
+            client.force_login(factories.UserFactory())
+
+    thread = factories.ThreadFactory(document=document)
+    for _ in range(nb_comments):
+        comment = factories.CommentFactory(thread=thread)
+        for emoji in ["👍", "🎉"]:
+            factories.ReactionFactory(
+                comment=comment,
+                emoji=emoji,
+                users=factories.UserFactory.create_batch(2),
+            )
+
+    # 1 query for the authenticated user, 1 for the document (permission
+    # check), 1 for the pagination count, 1 for the comments, 1 for the document
+    # of their thread (with the roles of the user and their link trace) and 1
+    # per prefetched relation: reactions and reaction users.
+    with django_assert_num_queries(nb_queries):
+        response = client.get(
+            f"/api/v1.0/documents/{document.id!s}/threads/{thread.id!s}/comments/",
+        )
+
+    assert response.status_code == 200
+    assert len(response.json()["results"]) == nb_comments
+
+
 # Create comment
 
 

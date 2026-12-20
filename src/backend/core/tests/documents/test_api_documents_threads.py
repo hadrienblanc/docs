@@ -516,18 +516,45 @@ def test_api_documents_threads_list_restricted_document_editor(role):
     assert len(response.json()) == 3
 
 
-@pytest.mark.parametrize("nb_threads", [1, 3])
-def test_api_documents_threads_list_number_of_queries(
-    nb_threads, django_assert_num_queries
-):
+def _client_and_document(access):
     """
-    Listing threads should run a constant number of queries whatever the number
-    of threads, comments, reactions and reaction users.
+    Return a client and a document on which the user comments through the given
+    kind of access: "anonymous", "authenticated" (a public document) or "editor"
+    (a role on a restricted document).
     """
+    client = APIClient()
+    if access == "editor":
+        user = factories.UserFactory()
+        document = factories.DocumentFactory(
+            link_reach="restricted", users=[(user, models.RoleChoices.EDITOR)]
+        )
+        client.force_login(user)
+        return client, document
+
     document = factories.DocumentFactory(
         link_reach="public",
         link_role=models.LinkRoleChoices.COMMENTER,
     )
+    if access == "authenticated":
+        client.force_login(factories.UserFactory())
+    return client, document
+
+
+@pytest.mark.parametrize("nb_threads", [1, 3])
+@pytest.mark.parametrize(
+    "access,nb_queries",
+    [("anonymous", 6), ("authenticated", 7), ("editor", 7)],
+)
+def test_api_documents_threads_list_number_of_queries(
+    nb_threads, access, nb_queries, django_assert_num_queries
+):
+    """
+    Listing threads should run a constant number of queries whatever the number
+    of threads, comments, reactions and reaction users, and whatever the access
+    of the user: their roles and link trace are loaded with the document instead
+    of being queried for the abilities of each thread and each comment.
+    """
+    client, document = _client_and_document(access)
 
     for _ in range(nb_threads):
         thread = factories.ThreadFactory(document=document)
@@ -540,10 +567,11 @@ def test_api_documents_threads_list_number_of_queries(
                     users=factories.UserFactory.create_batch(2),
                 )
 
-    client = APIClient()
-    # 1 query for the document (permission check), 1 for the threads and 1 per
-    # prefetched relation: comments, reactions and reaction users.
-    with django_assert_num_queries(5):
+    # 1 query for the authenticated user, 1 for the document (permission
+    # check), 1 for the threads, 1 for their document (with the roles of the
+    # user and their link trace) and 1 per prefetched relation: comments,
+    # reactions and reaction users.
+    with django_assert_num_queries(nb_queries):
         response = client.get(
             f"/api/v1.0/documents/{document.id!s}/threads/",
         )
@@ -898,17 +926,20 @@ def test_api_documents_threads_retrieve_restricted_document_privileged_roles(rol
 
 
 @pytest.mark.parametrize("nb_comments", [1, 3])
+@pytest.mark.parametrize(
+    "access,nb_queries",
+    [("anonymous", 6), ("authenticated", 7), ("editor", 7)],
+)
 def test_api_documents_threads_retrieve_number_of_queries(
-    nb_comments, django_assert_num_queries
+    nb_comments, access, nb_queries, django_assert_num_queries
 ):
     """
     Retrieving a thread should run a constant number of queries whatever the
-    number of comments, reactions and reaction users.
+    number of comments, reactions and reaction users, and whatever the access of
+    the user: their roles and link trace are loaded with the document instead of
+    being queried for the abilities of the thread and of each comment.
     """
-    document = factories.DocumentFactory(
-        link_reach="public",
-        link_role=models.LinkRoleChoices.COMMENTER,
-    )
+    client, document = _client_and_document(access)
 
     thread = factories.ThreadFactory(document=document)
     for _ in range(nb_comments):
@@ -920,10 +951,11 @@ def test_api_documents_threads_retrieve_number_of_queries(
                 users=factories.UserFactory.create_batch(2),
             )
 
-    client = APIClient()
-    # 1 query for the document from the permission check, 1 for the thread and
-    # 1 per prefetched relation: comments, reactions and reaction users.
-    with django_assert_num_queries(5):
+    # 1 query for the authenticated user, 1 for the document from the
+    # permission check, 1 for the thread, 1 for its document (with the roles of
+    # the user and their link trace) and 1 per prefetched relation: comments,
+    # reactions and reaction users.
+    with django_assert_num_queries(nb_queries):
         response = client.get(
             f"/api/v1.0/documents/{document.id!s}/threads/{thread.id!s}/",
         )

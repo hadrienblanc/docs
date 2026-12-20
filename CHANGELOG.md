@@ -6,6 +6,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- ⚡️(backend) fix N+1 queries when listing the access requests
+
 ## [v6.2.0] - 2026-12-17
 
 ### Added

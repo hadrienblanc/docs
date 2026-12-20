@@ -3,6 +3,15 @@ entries:
   docs:
   - apiVersion: v2
     appVersion: latest
+    created: "2026-12-20T18:36:00.696739584Z"
+    digest: a354a34891d7c77b7e26d85e8434716d456407475b13bc737d65fdea9ff7273a
+    name: docs
+    type: application
+    urls:
+    - https://hadrienblanc.github.io/docs/docs-6.2.0.tgz
+    version: 6.2.0
+  - apiVersion: v2
+    appVersion: latest
     created: "2026-12-13T06:00:17.904379209Z"
     digest: bb2ba7e153c822891f1690d83a8db94339f69c95ff0a8bfbd44687684c4a8cb1
     name: docs
@@ -496,4 +505,4 @@ entries:
     urls:
     - https://suitenumerique.github.io/docs/docs-0.0.1.tgz
     version: 0.0.1
-generated: "2026-12-13T06:00:17.900589617Z"
+generated: "2026-12-20T18:36:00.693826875Z"

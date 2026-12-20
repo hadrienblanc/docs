@@ -2062,8 +2062,17 @@ class DocumentAskForAccess(BaseModel):
             cls.objects.filter(query).delete()
 
     def get_abilities(self, user):
-        """Compute and return abilities for a given user."""
-        user_role = self.document.get_role(user)
+        """
+        Compute and return abilities for a given user.
+
+        The role counts the ancestors of the document, as for the accesses. The
+        viewset computes it once per request and annotates it on the rows
+        (`user_role`), rather than once per access request.
+        """
+        try:
+            user_role = self.user_role
+        except AttributeError:
+            user_role = self.document.get_role(user)
         is_admin_or_owner = user_role in PRIVILEGED_ROLES
 
         # Accepting never lowers a role: only the roles above the requester's can be

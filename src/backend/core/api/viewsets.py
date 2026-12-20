@@ -3226,7 +3226,9 @@ class DocumentAskForAccessViewSet(
         permissions.ResourceWithAccessPermission,
     ]
     throttle_scope = "document_ask_for_access"
-    queryset = models.DocumentAskForAccess.objects.all().order_by("updated_at")
+    queryset = models.DocumentAskForAccess.objects.select_related(
+        "user", "document"
+    ).order_by("updated_at")
     serializer_class = serializers.DocumentAskForAccessSerializer
     _document = None
 
@@ -3252,13 +3254,13 @@ class DocumentAskForAccessViewSet(
         queryset = super().get_queryset()
         queryset = queryset.filter(document=document)
 
-        is_owner_or_admin = (
-            document.get_role(self.request.user) in models.PRIVILEGED_ROLES
-        )
-        if not is_owner_or_admin:
+        role = document.get_role(self.request.user)
+        if role not in models.PRIVILEGED_ROLES:
             queryset = queryset.filter(user=self.request.user)
 
-        return queryset
+        # The role counts the ancestors, as for the accesses: compute it once
+        # for the queryset rather than once per access request
+        return queryset.annotate(user_role=db.Value(role, output_field=db.CharField()))
 
     def create(self, request, *args, **kwargs):
         """Create a document ask for access resource."""

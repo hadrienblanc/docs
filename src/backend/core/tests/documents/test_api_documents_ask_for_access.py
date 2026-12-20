@@ -733,6 +733,29 @@ def test_api_documents_ask_for_access_list_admin_sub_document(role):
     assert all(result["document"] == str(parent.id) for result in body["results"])
 
 
+@pytest.mark.parametrize("nb_requests", [1, 20])
+def test_api_documents_ask_for_access_list_number_of_queries(
+    nb_requests, django_assert_num_queries
+):
+    """
+    Listing access requests runs a constant number of queries whatever their
+    number, plus one per request: the role of its requester.
+    """
+    user = UserFactory()
+    document = DocumentFactory(users=[(user, RoleChoices.OWNER)])
+    DocumentAskForAccessFactory.create_batch(nb_requests, document=document)
+
+    client = APIClient()
+    client.force_login(user)
+    # 1 for the user, 1 for the document, 1 for the role of the user on it,
+    # 1 for the count and 1 for the page
+    with django_assert_num_queries(5 + nb_requests):
+        response = client.get(f"/api/v1.0/documents/{document.id}/ask-for-access/")
+
+    assert response.status_code == 200
+    assert len(response.json()["results"]) == nb_requests
+
+
 ## Retrieve
 
 

@@ -6,6 +6,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- ⚡️(backend) fix the N+1 queries on the abilities of threads and comments
+
 ## [v6.2.0] - 2026-12-17
 
 ### Added
